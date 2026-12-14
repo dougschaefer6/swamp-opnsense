@@ -1,0 +1,17 @@
+manifestVersion: 1
+name: "@dougschaefer/opnsense-firewall"
+version: "2026.12.14.2"
+description: "Full OPNsense management via REST API — system status, interfaces, DNS, tunables, services, firmware/plugins, firewall states, aliases and filter rules (dry-run-first writes with savepoint rollback where available), firmware changelog and package audit, redacted config.xml backups for drift history, DHCP leases, ARP table, Tailscale, WireGuard, and raw API passthrough."
+license: MIT
+repository: https://github.com/dougschaefer6/swamp-opnsense
+additionalFiles:
+  - README.md
+  - LICENSE.txt
+labels:
+  - opnsense
+  - firewall
+  - networking
+  - dns
+  - freebsd
+models:
+  - opnsense/firewall.ts
