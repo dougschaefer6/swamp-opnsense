@@ -4,18 +4,30 @@ A [Swamp](https://github.com/swamp-club/swamp) extension model for full OPNsense
 firewall management through the REST API. Covers system status, firmware and
 plugin management, interface monitoring, DNS analytics, firewall state
 inspection, DHCP leases, ARP table, sysctl tunable management, Tailscale VPN,
-and WireGuard — plus a raw API passthrough method that can reach any of the
+and WireGuard, plus a raw API passthrough method that can reach any of the
 ~1,850 OPNsense API endpoints directly.
 
 ## Methods
 
+The methods are grouped by the part of the appliance they touch. Most are
+read-only. The ones that change state are reboot, service control, plugin
+installs, tunable changes, Tailscale settings and service control, the alias and
+filter-rule writes, and whatever write the passthrough is pointed at. The
+firewall writes carry their own safety rules, described in that section.
+
 ### Raw API Passthrough
+
+The passthrough is the one method that is not tied to a feature area, and it
+covers whatever the dedicated methods do not.
 
 | Method | Description                                                                                                                             |
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `api`  | Hit any OPNsense API endpoint directly. Accepts path, HTTP method, and optional JSON body. Replaces the need for a separate MCP server. |
 
 ### System
+
+These methods report the appliance's overall health and control the box and its
+services.
 
 | Method            | Description                                                                              |
 | ----------------- | ---------------------------------------------------------------------------------------- |
@@ -26,12 +38,17 @@ and WireGuard — plus a raw API passthrough method that can reach any of the
 
 ### Firmware & Plugins
 
+Firmware status and plugin installation go through the OPNsense firmware API.
+
 | Method             | Description                                                  |
 | ------------------ | ------------------------------------------------------------ |
 | `firmware-status`  | Current firmware version, pending updates, installed plugins |
 | `firmware-install` | Install an OPNsense plugin by package name                   |
 
 ### Network
+
+The network methods read interface, gateway, neighbor and lease state without
+changing anything.
 
 | Method            | Description                                                                                |
 | ----------------- | ------------------------------------------------------------------------------------------ |
@@ -42,6 +59,11 @@ and WireGuard — plus a raw API passthrough method that can reach any of the
 | `firewall-states` | PF firewall statistics                                                                     |
 
 ### Firewall Aliases & Filter Rules
+
+This is the part of the extension that can change what the firewall lets
+through, so it gets the most care: three read-only methods for inspection, and
+four write methods that default to a dry run and, for filter rules, apply
+behind a rollback timer where the OPNsense release still offers one.
 
 | Method               | Description                                                                                                                 |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -137,6 +159,10 @@ with the migration assistant are visible to `filter-rules-list`.
 
 ### Firmware Changelog, Audit & Config Backup
 
+These methods cover change tracking: release notes, a package vulnerability
+audit, and redacted config.xml snapshots whose version history doubles as a
+drift record.
+
 | Method               | Description                                                                                                                                                                                   |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `firmware-changelog` | Release notes for one version (HTML and plain text). Read-only.                                                                                                                               |
@@ -163,11 +189,16 @@ changes.
 
 ### DNS
 
+DNS analytics come from the Unbound resolver.
+
 | Method | Description                                                                     |
 | ------ | ------------------------------------------------------------------------------- |
 | `dns`  | Unbound resolver statistics: query counts, cache hit rate, prefetches, timeouts |
 
 ### Tunables
+
+Tunables can be listed, changed or added, covering both runtime sysctls and
+boot-time loader values.
 
 | Method        | Description                                              |
 | ------------- | -------------------------------------------------------- |
@@ -177,6 +208,9 @@ changes.
 
 ### Tailscale VPN
 
+Tailscale on OPNsense comes from the `os-tailscale` plugin, which
+`firmware-install` can install (see the example under Setup).
+
 | Method              | Description                                                                                                                                    |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tailscale-get`     | Get Tailscale configuration (`tailscale/settings/get`; the pre-auth key and other secret fields are stored as `[REDACTED]`) and service status |
@@ -184,6 +218,8 @@ changes.
 | `tailscale-service` | Start, stop, restart, or check Tailscale service status                                                                                        |
 
 ### WireGuard
+
+The one WireGuard method reports tunnel and peer status.
 
 | Method             | Description                      |
 | ------------------ | -------------------------------- |
@@ -200,11 +236,17 @@ instance name: `status-system`, `firmware-system`, `dns-unbound`,
 
 ## Installation
 
+The extension installs from the swamp registry.
+
 ```bash
 swamp extension pull @dougschaefer/opnsense-firewall
 ```
 
 ## Setup
+
+Getting from a fresh appliance to a working model takes four steps: create an
+API key in OPNsense, store it in a swamp vault, create a model instance that
+points at the appliance, and run methods against it.
 
 ### 1. Create an OPNsense API key
 
@@ -213,6 +255,9 @@ user, and click **+** under API keys. Save the downloaded key and secret.
 
 ### 2. Create a vault and store credentials
 
+Store the key and secret in a vault so the model definition only ever holds
+references to them.
+
 ```bash
 swamp vault create local_encryption opnsense
 swamp vault put opnsense api-key      # prompts for the key
@@ -220,6 +265,8 @@ swamp vault put opnsense api-secret   # prompts for the secret
 ```
 
 ### 3. Create a model instance
+
+The instance ties the vault references to the appliance's address.
 
 ```bash
 swamp model create @dougschaefer/opnsense-firewall my-firewall \
@@ -236,6 +283,10 @@ whatever device answered at that address; a definition that relied on the
 default must now set `baseUrl` explicitly.
 
 ### 4. Run methods
+
+These examples cover a read, the raw passthrough in both directions, a planned
+filter-rule change, a config snapshot, a plugin install, a boot tunable and
+Tailscale service control.
 
 ```bash
 # System overview
